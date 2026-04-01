@@ -11,6 +11,7 @@ const app = express();
 const startTime = new Date();
 
 app.use(logger('dev')); // Middleware for logging requests
+app.use(express.static(path.join(__dirname, 'public')));
 
 // Defining Data Nodes
 const servers = {
@@ -62,12 +63,8 @@ function reDirect(req, res, next) {
     }
 }
 
-// Endpoints:
-
-// Main proxy route
-app.use('/api', reDirect);
-
-// Proxy statistics route
+// Endpoints
+app.use('/api', reDirect); // Main proxy route
 app.get('/stat', async (req, res) => {
 
     const livingTimeInSecs = Math.round((Date.now() - startTime.getTime()) / 1000);
@@ -106,14 +103,13 @@ app.get('/stat', async (req, res) => {
     });
 });
 
-// Error Handling:
+// Error Handling
 
-// 404 Not Found Handler
 app.use((req, res) => {
     res.status(404).json({ error: 404, message: 'Proxy endpoint not found' });
 });
 
-// 500 Internal Server Error Handler
+
 app.use((err, req, res, next) => {
     console.error('[Proxy Error]:', err.message);
     res.status(500).json({ error: 500, message: 'Internal Server Proxy Error' });

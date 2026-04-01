@@ -11,19 +11,7 @@ const updateRoute = require('./routes/update');
 const deleteRoute = require('./routes/delete');
 const statRoute = require('./routes/stat');
 
-const app = express();
-
-app.use(logger('dev')); // Middleware for logging requests
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
-
 const dbPath = path.join(__dirname, 'falcondb');
-
-app.use((req, res, next) => {
-    const operation = req.path.split('/')[1]; // Extracts the first segment of the path (e.g., /read/data -> read)
-    statsTracker.increment(operation);
-    next();
-});
 
 falcon.db_init(dbPath, (err) => {
     if (err) {
@@ -33,17 +21,27 @@ falcon.db_init(dbPath, (err) => {
     console.log("FalconDB is ready at", dbPath);
 });
 
-app.get('/favicon.ico', (req, res) => {
-    const faviconPath = path.join(__dirname, '/favicon.ico');
-    res.sendFile(faviconPath);
+const app = express();
+
+app.use(logger('dev')); // Middleware for logging requests
+app.use(express.json());
+app.use(express.urlencoded({ extended: false }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.use((req, res, next) => {
+    const operation = req.path.split('/')[1]; // Extracts the first segment of the path (e.g., /read/data -> read)
+    statsTracker.increment(operation);
+    next();
 });
 
+// Endpoints
 app.use('/create', createRoute);
 app.use('/read', readRoute);
 app.use('/update', updateRoute);
 app.use('/delete', deleteRoute);
 app.use('/stat', statRoute);
 
+// Error Handling
 app.use(function (req, res) {
     res.status(404).json({ error: "Endpoint not found." });
 });
