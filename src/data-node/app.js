@@ -11,7 +11,8 @@ const updateRoute = require('./routes/update');
 const deleteRoute = require('./routes/delete');
 const statRoute = require('./routes/stat');
 
-const dbPath = path.join(__dirname, 'falcondb');
+const port = process.env.PORT || 3000;
+const dbPath = path.join(__dirname, '../../data', `node-${port}`);
 
 falcon.db_init(dbPath, (err) => {
     if (err) {
