@@ -1,16 +1,29 @@
 #!/usr/bin/env node
 
+// External Modules
+const path = require('path');
+const axios = require('axios');
 const express = require('express');
 const proxy = require('express-http-proxy');
-const logger = require('morgan');
-const axios = require('axios');
+const morganLogger = require('morgan');
+const winston = require('winston');
 
+// Internal Modules
+const myLogger = require('../utils/my-logger');
 const sharding = require('./lib/sharding');
+
+// Configuration
+const PORT = process.env.PORT || 4000;
+const logPath = path.join(__dirname, '../../logs', 'reverse-proxy.log');
+
+// Logging Setup
+myLogger.init(logPath, 'debug', winston);
+myLogger.log('info', 'RP_INIT', `Reverse Proxy starting on port ${PORT}`);
 
 const app = express();
 const startTime = new Date();
 
-app.use(logger('dev')); // Middleware for logging requests
+app.use(morganLogger('dev')); // Middleware for logging requests
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Defining Data Nodes
@@ -36,7 +49,7 @@ function reDirect(req, res, next) {
     const fileKey = req.query.file; // We use the file name as the unique key for sharding
 
     if (!fileKey) {
-        console.warn(`[Proxy Warning]: Missing 'file' in query string for routing.`);
+        myLogger.log('warn', 'RP_ROUTE_MISSING', `Missing 'file' parameter for routing: ${req.method} ${req.path}`);
         return res.status(400).json({ error: "Missing 'file' parameter in URL for routing" });
     }
 
@@ -52,20 +65,22 @@ function reDirect(req, res, next) {
         const targetServerId = serverIds[targetIndex];
         const server = servers[targetServerId];
 
-        console.log(`[Sharding] Key '${fileKey}' routed to Node '${targetServerId}' (Index ${targetIndex})`);
+        myLogger.log('info', 'SHARD_ROUTE', `Routing key '${fileKey}' to node '${targetServerId}'`);
 
         server.usage++;
         server.proxy(req, res, next);
         
     } catch (error) {
-        console.error("[Sharding Error]:", error.message);
+        myLogger.log('error', 'RP_SHARD_ERR', `Routing failure: ${error.message}`);
         res.status(500).json({ error: "Internal routing error" });
     }
 }
 
 // Endpoints
 app.use('/api', reDirect); // Main proxy route
+
 app.get('/stat', async (req, res) => {
+    myLogger.log('debug', 'RP_STAT_REQ', 'Aggregated statistics requested');
 
     const livingTimeInSecs = Math.round((Date.now() - startTime.getTime()) / 1000);
     
@@ -82,7 +97,7 @@ app.get('/stat', async (req, res) => {
             backendData = response.data;
 
         } catch (error) {
-            console.error(`[Proxy Error]: Failed to fetch stats from Data Node ${server.id}`);
+            myLogger.log('warn', 'RP_NODE_DOWN', `Data Node ${server.id} unreachable at ${server.host}`);
             backendData = { error: "Node unreachable or timed out." };
         }
 
@@ -106,30 +121,27 @@ app.get('/stat', async (req, res) => {
 // Error Handling
 
 app.use((req, res) => {
+    myLogger.log('warn', 'RP_404', `Proxy endpoint not found: ${req.originalUrl}`);
     res.status(404).json({ error: 404, message: 'Proxy endpoint not found' });
 });
 
 
 app.use((err, req, res, next) => {
-    console.error('[Proxy Error]:', err.message);
+    myLogger.log('error', 'RP_FATAL', `Critical Proxy Error: ${err.message}`);
     res.status(500).json({ error: 500, message: 'Internal Server Proxy Error' });
 });
 
 // Server Initialization & Health Checks
-const PORT = process.env.PORT || 4000;
-
 app.listen(PORT, async () => {
-    console.log(`\nReverse Proxy is running on port ${PORT}`);
-    console.log('Performing initial health checks on backend servers...\n');
+    myLogger.log('info', 'NET_READY', `Reverse Proxy is listening on port ${PORT}`);
 
     // Asynchronously check if backend servers are reachable
     for (const key in servers) {
         try {
             await axios.get(`${servers[key].host}/stat`); // Ping the /stat route of the Data Node
-            console.log(`[Health Check] Data Node "${key}" (${servers[key].host}) is REACHABLE.`);
+            myLogger.log('info', 'HEALTH_OK', `Data Node "${key}" (${servers[key].host}) is REACHABLE.`);
         } catch (error) {
-            console.log(`[Health Check] Data Node "${key}" (${servers[key].host}) is NOT REACHABLE.`);
+            myLogger.log('error', 'HEALTH_FAIL', `Data Node "${key}" (${servers[key].host}) is NOT REACHABLE.`);
         }
     }
-    console.log('\nProxy is ready to route traffic.\n');
 });
