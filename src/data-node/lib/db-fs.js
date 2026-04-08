@@ -1,7 +1,7 @@
 const path = require('path');
 const fs = require('fs').promises;
 
-let db_directory = path.join(__dirname, '../falcondb');
+let db_directory = null;
 
 function make_filepath(basename) {
     return path.join(db_directory, basename + '.json');

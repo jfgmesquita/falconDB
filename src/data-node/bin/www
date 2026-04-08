@@ -5,6 +5,7 @@
  */
 const http = require('http');
 const app = require('../app');
+const myLogger = require('../../utils/my-logger');
 
 /**
  * Get port from environment and store in Express.
@@ -54,11 +55,11 @@ function onError(error) {
     // Handle specific listen errors with friendly messages
     switch (error.code) {
         case 'EACCES':
-            console.error(`${bind} requires elevated privileges.`);
+            myLogger.log('error', 'SYS_EACCES', `${bind} requires elevated privileges.`);
             process.exit(1);
 
         case 'EADDRINUSE':
-            console.error(`${bind} is already in use.`);
+            myLogger.log('error', 'SYS_EADDRINUSE', `${bind} is already in use.`);
             process.exit(1);
 
         default:
@@ -72,5 +73,5 @@ function onError(error) {
 function onListening() {
     const addr = server.address();
     const bind = typeof addr === 'string' ? 'pipe ' + addr : 'port ' + addr.port;
-    console.log(`Server is listening on ${bind}.`);
+    myLogger.log('info', 'NET_READY', `Network server listening on ${bind}`);
 }
