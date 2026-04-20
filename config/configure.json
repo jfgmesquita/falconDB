@@ -1,0 +1,41 @@
+{
+  "name": "falconDB",
+  "reverseProxy": {
+    "host": "rp:4000"
+  },
+  "dataNodes": [
+    {
+      "name": "dn0",
+      "id": 0,
+      "master_id": 0,
+      "servers": [
+        { "id": 0, "host": "dn0-s0:3000" },
+        { "id": 1, "host": "dn0-s1:3000" },
+        { "id": 2, "host": "dn0-s2:3000" },
+        { "id": 3, "host": "dn0-s3:3000" }
+      ]
+    },
+    {
+      "name": "dn1",
+      "id": 1,
+      "master_id": 0,
+      "servers": [
+        { "id": 0, "host": "dn1-s0:3000" },
+        { "id": 1, "host": "dn1-s1:3000" },
+        { "id": 2, "host": "dn1-s2:3000" },
+        { "id": 3, "host": "dn1-s3:3000" }
+      ]
+    },
+    {
+      "name": "dn2",
+      "id": 2,
+      "master_id": 0,
+      "servers": [
+        { "id": 0, "host": "dn2-s0:3000" },
+        { "id": 1, "host": "dn2-s1:3000" },
+        { "id": 2, "host": "dn2-s2:3000" },
+        { "id": 3, "host": "dn2-s3:3000" }
+      ]
+    }
+  ]
+}
