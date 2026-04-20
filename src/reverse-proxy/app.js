@@ -11,6 +11,7 @@ const winston = require('winston');
 // Internal Modules
 const myLogger = require('../utils/my-logger');
 const sharding = require('./lib/sharding');
+const configLoader = require('../utils/config-loader'); // Inject the config loader
 
 // Configuration
 const PORT = process.env.PORT || 4000;
@@ -26,24 +27,40 @@ const startTime = new Date();
 app.use(morganLogger('dev')); // Middleware for logging requests
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Defining Data Nodes
-const servers = {
-    "abc": {
-        id: "abc",
-        host: 'http://localhost:3000',
-        proxy: proxy('http://localhost:3000'),
-        usage: 0
-    },
-    "cde": {
-        id: "cde",
-        host: 'http://localhost:3100',
-        proxy: proxy('http://localhost:3100'),
-        usage: 0
+// Dynamic Server Loading
+let servers = {};
+let totalShards = 0;
+
+function initializeNetworkTopology() {
+    const systemConfig = configLoader.load('configure.json');
+    if (!systemConfig || !systemConfig.dataNodes) {
+        myLogger.log('error', 'RP_FATAL', 'Could not load configure.json. Halting.');
+        process.exit(1);
     }
-};
+
+    totalShards = systemConfig.dataNodes.length;
+
+    // Build the routing table based on the configuration file
+    systemConfig.dataNodes.forEach(shard => {
+        // Later, Raft will tell exactly which server is the Master
+        const defaultTarget = shard.servers[0]; 
+        
+        servers[shard.name] = {
+            id: shard.name,                       // e.g., 'dn0'
+            host: `http://${defaultTarget.host}`, // e.g., 'http://dn0-s0:3000'
+            proxy: proxy(`http://${defaultTarget.host}`),
+            usage: 0
+        };
+    });
+
+    myLogger.log('info', 'NET_TOPOLOGY', `Loaded ${totalShards} shards into routing table.`);
+}
+
+// Run the initialization
+initializeNetworkTopology();
 
 /**
- * Proxy redirection logic based on Data Sharding (MD5 hash of the file key)
+ * Proxy redirection logic
  */
 function reDirect(req, res, next) {
     const fileKey = req.query.file; // We use the file name as the unique key for sharding
@@ -53,19 +70,15 @@ function reDirect(req, res, next) {
         return res.status(400).json({ error: "Missing 'file' parameter in URL for routing" });
     }
 
-    // Get an array of available server IDs ['abc', 'cde']
-    const serverIds = Object.keys(servers);
-    const totalNodes = serverIds.length;
-
     try {
-        // Calculate the destination using the sharding algorithm
-        const targetIndex = sharding.getTargetNodeIndex(fileKey, totalNodes);
+        // We shard based on the total number of logical shards (not total physical servers)
+        const targetIndex = sharding.getTargetNodeIndex(fileKey, totalShards);
         
-        // Map the index (0 or 1) to the actual server ID ('abc' or 'cde')
-        const targetServerId = serverIds[targetIndex];
-        const server = servers[targetServerId];
+        // Map index to shard name (0 -> dn0, 1 -> dn1, 2 -> dn2)
+        const targetShardId = `dn${targetIndex}`;
+        const server = servers[targetShardId];
 
-        myLogger.log('info', 'SHARD_ROUTE', `Routing key '${fileKey}' to node '${targetServerId}'`);
+        myLogger.log('info', 'SHARD_ROUTE', `Routing key '${fileKey}' to shard '${targetShardId}'`);
 
         server.usage++;
         server.proxy(req, res, next);
