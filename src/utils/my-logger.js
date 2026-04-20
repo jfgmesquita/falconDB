@@ -1,6 +1,6 @@
 /**
  * Normalized logging interface. Wraps Winston to provide a consistent API across all services.
-*/
+ */
 let loggerInstance = null;
 
 const myLogger = {
