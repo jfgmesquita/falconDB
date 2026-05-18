@@ -18,10 +18,10 @@ const configLoader = {
         try {
             const rawData = fs.readFileSync(filePath, 'utf8');
             const parsedData = JSON.parse(rawData);
-            myLogger.log('debug', 'CONF_LOAD_OK', `Successfully loaded configuration: ${filename}`);
+            myLogger.log('debug', 'dDN_CONF_LOAD_OK', `Successfully loaded configuration: ${filename}`);
             return parsedData;
         } catch (error) {
-            myLogger.log('error', 'CONF_LOAD_FAIL', `Failed to load config file ${filename}: ${error.message}`);
+            myLogger.log('error', 'eDN_CONF_LOAD_FAIL', `Failed to load config file ${filename}: ${error.message}`);
             return null;
         }
     },

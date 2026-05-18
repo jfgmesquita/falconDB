@@ -17,14 +17,14 @@ router.put('/', function (req, res) {
     falcon.db_update(key, newValue, function (err) {
         if (err) {
             if (err.code === 'ENOENT') {
-                myLogger.log('warn', 'DB_UPDATE_404', `Attempted to update non-existent key: ${key}`);
+                myLogger.log('warn', 'wDN_DB_UPDATE_404', `Attempted to update non-existent key: ${key}`);
                 return res.status(404).json(utils.wrapError('eDN_NOT_FOUND', 'Key not found in FalconDB.'));
             }
-            myLogger.log('error', 'DB_UPDATE_FAIL', `Error updating ${key}: ${err.message}`);
+            myLogger.log('error', 'eDN_DB_UPDATE_FAIL', `Error updating ${key}: ${err.message}`);
             return res.status(500).json(utils.wrapError('eDN_INTERNAL', err.message));
         }
         
-        myLogger.log('info', 'DB_UPDATE_OK', `Key updated successfully: ${key}`);
+        myLogger.log('info', 'iDN_DB_UPDATE_OK', `Key updated successfully: ${key}`);
         res.status(200).json(utils.wrapSuccess(req.app.locals.dnId, key, newValue));
     });
 });

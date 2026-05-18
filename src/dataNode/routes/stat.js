@@ -7,7 +7,7 @@ const myLogger = require('../../lib/my-logger');
 
 // GET /stat
 router.get('/', (req, res) => {
-    myLogger.log('debug', 'STATS_VIEW', 'System statistics requested');
+    myLogger.log('info', 'iDN_STATS_VIEW', 'System statistics requested');
     const currentStats = statsTracker.getStats();
     res.status(200).json(utils.wrapGenericSuccess(currentStats));
 });

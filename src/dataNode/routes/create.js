@@ -17,14 +17,14 @@ router.post('/', function (req, res) {
     falcon.db_create(key, value, function (err) {
         if (err) {
             if (err.code === 'EEXIST') {
-                myLogger.log('warn', 'DB_CREATE_CONFLICT', `File already exists for key: ${key}`);
+                myLogger.log('warn', 'wDN_DB_CREATE_CONFLICT', `File already exists for key: ${key}`);
                 return res.status(409).json(utils.wrapError('eDN_EXISTS', 'Key already exists in FalconDB.'));
             }
-            myLogger.log('error', 'DB_CREATE_FAIL', `Error creating ${key}: ${err.message}`);
+            myLogger.log('error', 'eDN_DB_CREATE_FAIL', `Error creating ${key}: ${err.message}`);
             return res.status(500).json(utils.wrapError('eDN_INTERNAL', err.message));
         }
         
-        myLogger.log('info', 'DB_CREATE_OK', `Resource created for key: ${key}`);
+        myLogger.log('info', 'iDN_DB_CREATE_OK', `Resource created for key: ${key}`);
         res.status(201).json(utils.wrapSuccess(req.app.locals.dnId, key, value));
     });
 });

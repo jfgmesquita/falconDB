@@ -9,7 +9,7 @@ const myLogger = require('../../utils/my-logger');
  */
 function getTargetNodeIndex(key, totalNodes) {
     if (!key || totalNodes <= 0) {
-        myLogger.log('error', 'SHARD_PARAM_ERR', 'Invalid parameters provided to sharding engine');
+        myLogger.log('error', 'eRP_SHARD_PARAM_ERR', 'Invalid parameters provided to sharding engine');
         throw new Error("Invalid parameters for sharding algorithm.");
     }
 
@@ -26,7 +26,7 @@ function getTargetNodeIndex(key, totalNodes) {
     const targetIndex = Number(hashAsBigInt % BigInt(totalNodes));
     
     // Log technical details for auditing
-    myLogger.log('debug', 'SHARD_CALC', `Key: [${key}] -> HashPrefix: [${first8BytesHex}] -> Index: [${targetIndex}]`);
+    myLogger.log('debug', 'dRP_SHARD_CALC', `Key: [${key}] -> HashPrefix: [${first8BytesHex}] -> Index: [${targetIndex}]`);
 
     return targetIndex;
 }
