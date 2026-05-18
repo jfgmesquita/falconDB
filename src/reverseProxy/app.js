@@ -10,8 +10,9 @@ const winston = require('winston');
 
 // Internal Modules
 const myLogger = require('../lib/my-logger');
-const sharding = require('./lib/sharding');
 const configLoader = require('../lib/config-loader'); // Inject the config loader
+const sharding = require('./lib/sharding');
+const utils = require('../lib/utils');
 
 // Configuration
 const PORT = process.env.PORT || 4000;
@@ -19,142 +20,156 @@ const logPath = path.join(__dirname, '../../logs', 'reverse-proxy.log');
 
 // Logging Setup
 myLogger.init(logPath, 'debug', winston);
-myLogger.log('info', 'RP_INIT', `Reverse Proxy starting on port ${PORT}`);
+myLogger.log('info', 'iRP_INIT', `Reverse Proxy starting on port ${PORT}`);
 
 const app = express();
 const startTime = new Date();
 
+app.use(express.json()); // To parse JSON bodies before they hit the custom logic
 app.use(morganLogger('dev')); // Middleware for logging requests
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Dynamic Server Loading
-let servers = {};
+// Dynamic Routing Table (Populated by config, updated by Raft leaders)
+let routingTable = {};
 let totalShards = 0;
 
 function initializeNetworkTopology() {
     const systemConfig = configLoader.load('configure.json');
     if (!systemConfig || !systemConfig.dataNodes) {
-        myLogger.log('error', 'RP_FATAL', 'Could not load configure.json. Halting.');
+        myLogger.log('error', 'eRP_FATAL', 'Could not load configure.json. Halting.');
         process.exit(1);
     }
 
     totalShards = systemConfig.dataNodes.length;
 
-    // Build the routing table based on the configuration file
     systemConfig.dataNodes.forEach(shard => {
-        // Later, Raft will tell exactly which server is the Master
-        const defaultTarget = shard.servers[0]; 
+        // Assume the first server is the master until Raft tells otherwise
+        const initialMaster = shard.servers[0].host; 
         
-        servers[shard.name] = {
-            id: shard.name,                       // e.g., 'dn0'
-            host: `http://${defaultTarget.host}`, // e.g., 'http://dn0-s0:3000'
-            proxy: proxy(`http://${defaultTarget.host}`),
+        routingTable[shard.name] = {
+            id: shard.name,                         // e.g., 'dn0'
+            masterHost: `http://${initialMaster}`,  // e.g., 'http://dn0-s0:3000'
             usage: 0
         };
     });
 
-    myLogger.log('info', 'NET_TOPOLOGY', `Loaded ${totalShards} shards into routing table.`);
+    myLogger.log('info', 'iRP_TOPOLOGY', `Loaded ${totalShards} shards into routing table.`);
 }
 
-// Run the initialization
 initializeNetworkTopology();
 
-/**
- * Proxy redirection logic
- */
-function reDirect(req, res, next) {
-    const fileKey = req.query.file; // We use the file name as the unique key for sharding
+// Reverse Proxy Routes
 
-    if (!fileKey) {
-        myLogger.log('warn', 'RP_ROUTE_MISSING', `Missing 'file' parameter for routing: ${req.method} ${req.path}`);
-        return res.status(400).json({ error: "Missing 'file' parameter in URL for routing" });
+/**
+ * GET /set_master
+ * Used by the elected master of a DN to announce its leadership.
+ */
+app.get('/set_master', (req, res) => {
+    const shardName = req.query.shard; // e.g., 'dn0'
+    const masterHost = req.query.host; // e.g., 'dn0-s1:3002'
+
+    if (!shardName || !masterHost) {
+        return res.status(400).json(utils.wrapError('eRP_MISSING_PARAMS', 'Missing shard or host parameter.'));
+    }
+
+    if (routingTable[shardName]) {
+        routingTable[shardName].masterHost = `http://${masterHost}`;
+        myLogger.log('info', 'iRP_NEW_MASTER', `Shard [${shardName}] elected new master: ${masterHost}`);
+        res.status(200).json(utils.wrapGenericSuccess({ message: "Master updated successfully" }));
+    } else {
+        myLogger.log('warn', 'wRP_UNKNOWN_SHARD', `Received master announcement for unknown shard: ${shardName}`);
+        res.status(404).json(utils.wrapError('eRP_UNKNOWN_SHARD', 'Shard not found in topology.'));
+    }
+});
+
+/**
+ * DB Proxy Middleware
+ * Intercepts /db/* requests, extracts the key, calculates the shard and forwards it.
+ */
+app.use('/db', (req, res, next) => {
+    // Determine where the key is located based on the HTTP method
+    const key = (req.method === 'GET' || req.method === 'DELETE') ? req.query.key : req.body.key;
+
+    if (key === undefined) {
+        myLogger.log('warn', 'wRP_ROUTE_MISSING', `Missing 'key' parameter for routing: ${req.method} ${req.path}`);
+        return res.status(400).json(utils.wrapError('eRP_MISSING_KEY', 'Missing key parameter for data routing.'));
     }
 
     try {
-        // We shard based on the total number of logical shards (not total physical servers)
-        const targetIndex = sharding.getTargetNodeIndex(fileKey, totalShards);
-        
-        // Map index to shard name (0 -> dn0, 1 -> dn1, 2 -> dn2)
+        const targetIndex = sharding.getTargetNodeIndex(key, totalShards);
         const targetShardId = `dn${targetIndex}`;
-        const server = servers[targetShardId];
+        const shardData = routingTable[targetShardId];
 
-        myLogger.log('info', 'SHARD_ROUTE', `Routing key '${fileKey}' to shard '${targetShardId}'`);
+        myLogger.log('debug', 'dRP_SHARD_ROUTE', `Routing key '${key}' to master at ${shardData.masterHost}`);
+        
+        shardData.usage++;
 
-        server.usage++;
-        server.proxy(req, res, next);
+        // Dynamically invoke the proxy to the current master host
+        // Append /db to the forward path so the DN receives /db/c, /db/r, etc.
+        const dynamicProxy = proxy(shardData.masterHost, {
+            proxyReqPathResolver: function(req) {
+                return '/db' + req.url; 
+            }
+        });
+
+        dynamicProxy(req, res, next);
         
     } catch (error) {
-        myLogger.log('error', 'RP_SHARD_ERR', `Routing failure: ${error.message}`);
-        res.status(500).json({ error: "Internal routing error" });
+        myLogger.log('error', 'eRP_SHARD_ERR', `Routing failure: ${error.message}`);
+        res.status(500).json(utils.wrapError('eRP_INTERNAL', 'Internal routing error'));
     }
-}
+});
 
-// Endpoints
-app.use('/api', reDirect); // Main proxy route
-
+/**
+ * GET /stat
+ * Returns the proxy statistics and fetches stats from all current masters.
+ */
 app.get('/stat', async (req, res) => {
-    myLogger.log('debug', 'RP_STAT_REQ', 'Aggregated statistics requested');
+    myLogger.log('debug', 'dRP_STAT_REQ', 'Aggregated statistics requested');
 
     const livingTimeInSecs = Math.round((Date.now() - startTime.getTime()) / 1000);
-    
-    const serversArray = Object.values(servers);
     const aggregatedStats = [];
 
-    // Iterate over each backend server to fetch their individual stats
-    for (const server of serversArray) {
-        
+    for (const shardKey in routingTable) {
+        const shard = routingTable[shardKey];
         let backendData = null;
 
         try {
-            const response = await axios.get(`${server.host}/stat`);
+            const response = await axios.get(`${shard.masterHost}/stat`);
             backendData = response.data;
-
         } catch (error) {
-            myLogger.log('warn', 'RP_NODE_DOWN', `Data Node ${server.id} unreachable at ${server.host}`);
+            myLogger.log('warn', 'wRP_NODE_DOWN', `Master ${shard.id} unreachable at ${shard.masterHost}`);
             backendData = { error: "Node unreachable or timed out." };
         }
 
         aggregatedStats.push({
-            id: server.id,
-            host: server.host,
-            proxy_internal_usage: server.usage,
-            backend_node_stats: backendData // Data injected directly from the Data Node
+            id: shard.id,
+            master_host: shard.masterHost,
+            proxy_internal_usage: shard.usage,
+            backend_node_stats: backendData
         });
     }
 
-    res.status(200).json({
-        success: true,
+    res.status(200).json(utils.wrapGenericSuccess({
         start_at: startTime.toISOString(),
         now: (new Date()).toISOString(),
         living_time_in_secs: livingTimeInSecs,
         stat: aggregatedStats
-    });
+    }));
 });
 
-// Error Handling
-
+// Global Error Handling
 app.use((req, res) => {
-    myLogger.log('warn', 'RP_404', `Proxy endpoint not found: ${req.originalUrl}`);
-    res.status(404).json({ error: 404, message: 'Proxy endpoint not found' });
+    myLogger.log('warn', 'wRP_404', `Proxy endpoint not found: ${req.originalUrl}`);
+    res.status(404).json(utils.wrapError('eRP_NOT_FOUND', 'Proxy endpoint not found'));
 });
-
 
 app.use((err, req, res, next) => {
-    myLogger.log('error', 'RP_FATAL', `Critical Proxy Error: ${err.message}`);
-    res.status(500).json({ error: 500, message: 'Internal Server Proxy Error' });
+    myLogger.log('error', 'eRP_FATAL', `Critical Proxy Error: ${err.message}`);
+    res.status(500).json(utils.wrapError('eRP_INTERNAL', 'Internal Server Proxy Error'));
 });
 
-// Server Initialization & Health Checks
+// Server Initialization
 app.listen(PORT, async () => {
-    myLogger.log('info', 'NET_READY', `Reverse Proxy is listening on port ${PORT}`);
-
-    // Asynchronously check if backend servers are reachable
-    for (const key in servers) {
-        try {
-            await axios.get(`${servers[key].host}/stat`); // Ping the /stat route of the Data Node
-            myLogger.log('info', 'HEALTH_OK', `Data Node "${key}" (${servers[key].host}) is REACHABLE.`);
-        } catch (error) {
-            myLogger.log('error', 'HEALTH_FAIL', `Data Node "${key}" (${servers[key].host}) is NOT REACHABLE.`);
-        }
-    }
+    myLogger.log('info', 'iRP_NET_READY', `Reverse Proxy is listening on port ${PORT}`);
 });
