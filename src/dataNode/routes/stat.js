@@ -3,7 +3,7 @@ const express = require('express');
 const router = express.Router();
 
 const statsTracker = require('../lib/stats-tracker');
-const myLogger = require('../../utils/my-logger');
+const myLogger = require('../../lib/my-logger');
 
 // GET /stats
 router.get('/', (req, res) => {

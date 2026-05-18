@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const myLogger = require('./my-logger');
 
-const CONFIG_DIR = path.join(__dirname, '../../config');
+const CONFIG_DIR = path.join(__dirname, '../../etc');
 
 const configLoader = {
     /**

@@ -9,9 +9,9 @@ const morganLogger = require('morgan');
 const winston = require('winston');
 
 // Internal Modules
-const myLogger = require('../utils/my-logger');
+const myLogger = require('../lib/my-logger');
 const sharding = require('./lib/sharding');
-const configLoader = require('../utils/config-loader'); // Inject the config loader
+const configLoader = require('../lib/config-loader'); // Inject the config loader
 
 // Configuration
 const PORT = process.env.PORT || 4000;

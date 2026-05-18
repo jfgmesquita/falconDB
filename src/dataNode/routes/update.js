@@ -4,7 +4,7 @@ const express = require('express');
 const router = express.Router();
 
 const falcon = require('../lib/db-fs');
-const myLogger = require('../../utils/my-logger');
+const myLogger = require('../../lib/my-logger');
 
 // PUT /update
 router.put('/', function (req, res) {

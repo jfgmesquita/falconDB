@@ -9,10 +9,9 @@
       "id": 0,
       "master_id": 0,
       "servers": [
-        { "id": 0, "host": "dn0-s0:3000" },
-        { "id": 1, "host": "dn0-s1:3000" },
-        { "id": 2, "host": "dn0-s2:3000" },
-        { "id": 3, "host": "dn0-s3:3000" }
+        { "id": 0, "host": "127.0.0.1:3001", "node_name": "dn0-s0" },
+        { "id": 1, "host": "127.0.0.1:3002", "node_name": "dn0-s1" },
+        { "id": 2, "host": "127.0.0.1:3003", "node_name": "dn0-s2" }
       ]
     },
     {
