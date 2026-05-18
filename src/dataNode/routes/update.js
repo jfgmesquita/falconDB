@@ -1,40 +1,31 @@
-const path = require('path');
 const express = require('express');
-
 const router = express.Router();
 
 const falcon = require('../lib/db-fs');
+const utils = require('../lib/utils');
 const myLogger = require('../../lib/my-logger');
 
 // PUT /update
 router.put('/', function (req, res) {
-    const fileName = req.body.file;
-    const content = req.body.content;
+    const key = req.body.key;
+    const newValue = req.body.value;
 
-    if (!fileName) {
-        return res.status(400).json({ error: "Missing 'file' in request body." });
+    if (key === undefined || newValue === undefined) {
+        return res.status(400).json(utils.wrapError('eDN_MISSING_BODY', 'Missing key or value.'));
     }
 
-    if (!content) {
-        return res.status(400).json({ error: "Missing 'content' in request body." });
-    }
-
-    const cleanName = path.basename(fileName).replace('.json', '');
-
-    falcon.db_update(cleanName, content, function (err) {
+    falcon.db_update(key, newValue, function (err) {
         if (err) {
             if (err.code === 'ENOENT') {
-                myLogger.log('warn', 'DB_UPDATE_404', `Attempted to update non-existent file: ${cleanName}`);
-                return res.status(404).json({ error: "File to update not found in FalconDB." });
+                myLogger.log('warn', 'DB_UPDATE_404', `Attempted to update non-existent key: ${key}`);
+                return res.status(404).json(utils.wrapError('eDN_NOT_FOUND', 'Key not found in FalconDB.'));
             }
-            myLogger.log('error', 'DB_UPDATE_FAIL', `Error updating ${cleanName}: ${err.message}`);
-            return res.status(500).json({ error: err.message });
+            myLogger.log('error', 'DB_UPDATE_FAIL', `Error updating ${key}: ${err.message}`);
+            return res.status(500).json(utils.wrapError('eDN_INTERNAL', err.message));
         }
-        myLogger.log('info', 'DB_UPDATE_OK', `File ${cleanName}.json updated successfully`);
-        res.status(200).json({ 
-            message: "Updated successfully.",
-            file: `${cleanName}.json` 
-        });
+        
+        myLogger.log('info', 'DB_UPDATE_OK', `Key updated successfully: ${key}`);
+        res.status(200).json(utils.wrapSuccess(req.app.locals.dnId, key, newValue));
     });
 });
 

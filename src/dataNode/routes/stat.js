@@ -1,14 +1,15 @@
 const express = require('express');
-
 const router = express.Router();
 
 const statsTracker = require('../lib/stats-tracker');
+const utils = require('../lib/utils');
 const myLogger = require('../../lib/my-logger');
 
-// GET /stats
+// GET /stat
 router.get('/', (req, res) => {
     myLogger.log('debug', 'STATS_VIEW', 'System statistics requested');
-    res.json(statsTracker.getStats());
+    const currentStats = statsTracker.getStats();
+    res.status(200).json(utils.wrapGenericSuccess(currentStats));
 });
 
 module.exports = router;

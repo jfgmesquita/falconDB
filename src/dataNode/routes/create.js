@@ -1,44 +1,32 @@
-const path = require('path');
 const express = require('express');
-
 const router = express.Router();
 
 const falcon = require('../lib/db-fs');
+const utils = require('../lib/utils');
 const myLogger = require('../../lib/my-logger');
 
 // POST /create
 router.post('/', function (req, res) {
-    const fileName = req.body.file;
-    const content = req.body.content;
+    const key = req.body.key;
+    const value = req.body.value;
 
-    if (!fileName) {
-        return res.status(400).json({ error: "Missing 'file' in request body." });
+    if (key === undefined || value === undefined) {
+        return res.status(400).json(utils.wrapError('eDN_MISSING_BODY', 'Missing key or value in request.'));
     }
 
-    if (!content) {
-        return res.status(400).json({ error: "Missing 'content' in request body." });
-    }
-
-    const cleanName = path.basename(fileName).replace('.json', '');
-
-    falcon.db_create(cleanName, content, function (err) {
+    falcon.db_create(key, value, function (err) {
         if (err) {
             if (err.code === 'EEXIST') {
-                myLogger.log('warn', 'DB_CREATE_CONFLICT', `File already exists: ${cleanName}`);
-                return res.status(409).json({ error: "File already exists in FalconDB." });
+                myLogger.log('warn', 'DB_CREATE_CONFLICT', `File already exists for key: ${key}`);
+                return res.status(409).json(utils.wrapError('eDN_EXISTS', 'Key already exists in FalconDB.'));
             }
-            myLogger.log('error', 'DB_CREATE_FAIL', `Error creating ${cleanName}: ${err.message}`);
-            return res.status(500).json({
-                error: "Internal Server Error",
-                details: err.message
-            });
+            myLogger.log('error', 'DB_CREATE_FAIL', `Error creating ${key}: ${err.message}`);
+            return res.status(500).json(utils.wrapError('eDN_INTERNAL', err.message));
         }
-        myLogger.log('info', 'DB_CREATE_OK', `Resource ${cleanName}.json created`);
-        res.status(201).json({
-            message: "Created successfully.",
-            file: `${cleanName}.json`
-        });
-    })
+        
+        myLogger.log('info', 'DB_CREATE_OK', `Resource created for key: ${key}`);
+        res.status(201).json(utils.wrapSuccess(req.app.locals.dnId, key, value));
+    });
 });
 
 module.exports = router;
