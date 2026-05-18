@@ -2,7 +2,7 @@
 const crypto = require('crypto');
 
 // Internal Modules
-const myLogger = require('../../utils/my-logger');
+const myLogger = require('../../lib/my-logger');
 
 /**
  * Determines the target Data Node for a given key using MD5 hashing and Modulo (%)

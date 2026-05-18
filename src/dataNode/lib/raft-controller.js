@@ -1,5 +1,5 @@
 const axios = require('axios');
-const myLogger = require('../../utils/my-logger');
+const myLogger = require('../../lib/my-logger');
 
 // Enum for Raft States
 const STATE = {

@@ -2,8 +2,7 @@ const express = require('express');
 const router = express.Router();
 
 const falcon = require('../lib/db-fs');
-const utils = require('../lib/utils');
-const myLogger = require('../../lib/my-logger');
+const utils = require('../../lib/utils');const myLogger = require('../../lib/my-logger');
 
 // GET /read?key=name
 router.get('/', function (req, res) {
