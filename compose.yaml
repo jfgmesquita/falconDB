@@ -1,0 +1,226 @@
+# Base template for all Node.js containers
+x-node-common: &node-common
+  build: .
+  image: falcondb:latest
+  restart: unless-stopped
+  networks:
+    - falcondb-net
+
+services:
+  # Reverse Proxy
+  rp:
+    <<: *node-common
+    container_name: rp
+    hostname: rp
+    ports:
+      - "4000:4000"
+    working_dir: /app/src/reverseProxy
+    command: node app.js
+    volumes:
+      - ./src:/app/src
+      - ./etc/configure.json:/app/etc/configure.json
+      - /app/src/dataNode/node_modules
+      - /app/src/reverseProxy/node_modules
+      - ./srv/rp/log:/app/log # Logs
+
+  # Data Nodes
+
+  # Shard 0
+  dn0-s0:
+    <<: *node-common
+    container_name: dn0-s0
+    hostname: dn0-s0
+    working_dir: /app/src/dataNode
+    command: node bin/www
+    environment:
+      - PORT=3000
+    volumes:
+      - ./src:/app/src
+      - ./etc/configure.json:/app/etc/configure.json
+      - /app/src/dataNode/node_modules
+      - /app/src/reverseProxy/node_modules
+      - ./srv/dn0-s0/DBdata:/app/DBdata # Data
+      - ./srv/dn0-s0/log:/app/log # Logs
+
+  dn0-s1:
+    <<: *node-common
+    container_name: dn0-s1
+    hostname: dn0-s1
+    working_dir: /app/src/dataNode
+    command: node bin/www
+    environment:
+      - PORT=3000
+    volumes:
+      - ./src:/app/src
+      - ./etc/configure.json:/app/etc/configure.json
+      - /app/src/dataNode/node_modules
+      - /app/src/reverseProxy/node_modules
+      - ./srv/dn0-s1/DBdata:/app/DBdata # Data
+      - ./srv/dn0-s1/log:/app/log # Logs
+
+  dn0-s2:
+    <<: *node-common
+    container_name: dn0-s2
+    hostname: dn0-s2
+    working_dir: /app/src/dataNode
+    command: node bin/www
+    environment:
+      - PORT=3000
+    volumes:
+      - ./src:/app/src
+      - ./etc/configure.json:/app/etc/configure.json
+      - /app/src/dataNode/node_modules
+      - /app/src/reverseProxy/node_modules
+      - ./srv/dn0-s2/DBdata:/app/DBdata # Data
+      - ./srv/dn0-s2/log:/app/log # Logs
+
+  dn0-s3:
+    <<: *node-common
+    container_name: dn0-s3
+    hostname: dn0-s3
+    working_dir: /app/src/dataNode
+    command: node bin/www
+    environment:
+      - PORT=3000
+    volumes:
+      - ./src:/app/src
+      - ./etc/configure.json:/app/etc/configure.json
+      - /app/src/dataNode/node_modules
+      - /app/src/reverseProxy/node_modules
+      - ./srv/dn0-s3/DBdata:/app/DBdata # Data
+      - ./srv/dn0-s3/log:/app/log # Logs
+
+  # Shard 1
+  dn1-s0:
+    <<: *node-common
+    container_name: dn1-s0
+    hostname: dn1-s0
+    working_dir: /app/src/dataNode
+    command: node bin/www
+    environment:
+      - PORT=3000
+    volumes:
+      - ./src:/app/src
+      - ./etc/configure.json:/app/etc/configure.json
+      - /app/src/dataNode/node_modules
+      - /app/src/reverseProxy/node_modules
+      - ./srv/dn1-s0/DBdata:/app/DBdata # Data
+      - ./srv/dn1-s0/log:/app/log # Logs
+      
+  dn1-s1:
+    <<: *node-common
+    container_name: dn1-s1
+    hostname: dn1-s1
+    working_dir: /app/src/dataNode
+    command: node bin/www
+    environment:
+      - PORT=3000
+    volumes:
+      - ./src:/app/src
+      - ./etc/configure.json:/app/etc/configure.json
+      - /app/src/dataNode/node_modules
+      - /app/src/reverseProxy/node_modules
+      - ./srv/dn1-s1/DBdata:/app/DBdata # Data
+      - ./srv/dn1-s1/log:/app/log # Logs
+      
+  dn1-s2:
+    <<: *node-common
+    container_name: dn1-s2
+    hostname: dn1-s2
+    working_dir: /app/src/dataNode
+    command: node bin/www
+    environment:
+      - PORT=3000
+    volumes:
+      - ./src:/app/src
+      - ./etc/configure.json:/app/etc/configure.json
+      - /app/src/dataNode/node_modules
+      - /app/src/reverseProxy/node_modules
+      - ./srv/dn1-s2/DBdata:/app/DBdata # Data
+      - ./srv/dn1-s2/log:/app/log # Logs
+      
+  dn1-s3:
+    <<: *node-common
+    container_name: dn1-s3
+    hostname: dn1-s3
+    working_dir: /app/src/dataNode
+    command: node bin/www
+    environment:
+      - PORT=3000
+    volumes:
+      - ./src:/app/src
+      - ./etc/configure.json:/app/etc/configure.json
+      - /app/src/dataNode/node_modules
+      - /app/src/reverseProxy/node_modules
+      - ./srv/dn1-s3/DBdata:/app/DBdata # Data
+      - ./srv/dn1-s3/log:/app/log # Logs
+      
+  # Shard 2
+  dn2-s0:
+    <<: *node-common
+    container_name: dn2-s0
+    hostname: dn2-s0
+    working_dir: /app/src/dataNode
+    command: node bin/www
+    environment:
+      - PORT=3000
+    volumes:
+      - ./src:/app/src
+      - ./etc/configure.json:/app/etc/configure.json
+      - /app/src/dataNode/node_modules
+      - /app/src/reverseProxy/node_modules
+      - ./srv/dn2-s0/DBdata:/app/DBdata # Data
+      - ./srv/dn2-s0/log:/app/log # Logs
+      
+  dn2-s1:
+    <<: *node-common
+    container_name: dn2-s1
+    hostname: dn2-s1
+    working_dir: /app/src/dataNode
+    command: node bin/www
+    environment:
+      - PORT=3000
+    volumes:
+      - ./src:/app/src
+      - ./etc/configure.json:/app/etc/configure.json
+      - /app/src/dataNode/node_modules
+      - /app/src/reverseProxy/node_modules
+      - ./srv/dn2-s1/DBdata:/app/DBdata # Data
+      - ./srv/dn2-s1/log:/app/log # Logs
+      
+  dn2-s2:
+    <<: *node-common
+    container_name: dn2-s2
+    hostname: dn2-s2
+    working_dir: /app/src/dataNode
+    command: node bin/www
+    environment:
+      - PORT=3000
+    volumes:
+      - ./src:/app/src
+      - ./etc/configure.json:/app/etc/configure.json
+      - /app/src/dataNode/node_modules
+      - /app/src/reverseProxy/node_modules
+      - ./srv/dn2-s2/DBdata:/app/DBdata # Data
+      - ./srv/dn2-s2/log:/app/log # Logs
+      
+  dn2-s3:
+    <<: *node-common
+    container_name: dn2-s3
+    hostname: dn2-s3
+    working_dir: /app/src/dataNode
+    command: node bin/www
+    environment:
+      - PORT=3000
+    volumes:
+      - ./src:/app/src
+      - ./etc/configure.json:/app/etc/configure.json
+      - /app/src/dataNode/node_modules
+      - /app/src/reverseProxy/node_modules
+      - ./srv/dn2-s3/DBdata:/app/DBdata # Data
+      - ./srv/dn2-s3/log:/app/log # Logs
+      
+# Isolated bridge network for the cluster
+networks:
+  falcondb-net:
+    driver: bridge

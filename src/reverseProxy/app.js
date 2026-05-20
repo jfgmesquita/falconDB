@@ -16,7 +16,7 @@ const utils = require('../lib/utils');
 
 // Configuration
 const PORT = process.env.PORT || 4000;
-const logPath = path.join(__dirname, '../../logs', 'reverse-proxy.log');
+const logPath = '/app/log/reverse-proxy.log';
 
 // Logging Setup
 myLogger.init(logPath, 'debug', winston);
