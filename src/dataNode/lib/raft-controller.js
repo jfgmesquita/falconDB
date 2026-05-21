@@ -45,8 +45,10 @@ class RaftController {
 
         this.myIdentity = identity;
         this.peers = peers;
-        
+
         myLogger.log('info', 'iDN_RAFT_INIT', `Raft Engine initialized. State: ${this.state}`);
+        myLogger.raft('trace', 'tDN_RAFT_START', `Node initialized Raft in term ${this.currentTerm}`);
+        
         this.resetElectionTimer();
     }
 
@@ -121,6 +123,7 @@ class RaftController {
 
         // Set the trigger
         this.electionTimer = setTimeout(() => {
+            myLogger.raft('trace', 'tDN_RAFT_ELECTION_TIMEOUT', `Election timeout reached. Becoming candidate.`);
             this.startElection();
         }, timeoutDuration);
     }
@@ -134,8 +137,7 @@ class RaftController {
         this.votedFor = this.myIdentity.id; // Vote for self
         this.leaderId = null;
 
-        myLogger.log('trace', 'tDN_RAFT_ELECTION', `Timeout reached. Starting election for Term ${this.currentTerm}`);
-
+        myLogger.raft('trace', 'tDN_RAFT_NEW_TERM', `Started election for Term ${this.currentTerm}`);
         // Reset the timer for the next possible election in case this one results in a tie
         this.resetElectionTimer();
 
@@ -172,7 +174,7 @@ class RaftController {
      */
     async sendVoteRequest(peer) {
         try {
-            myLogger.log('trace', 'tDN_RAFT_VOTE_TX', `Sending vote request to [${peer.id}] for Term ${this.currentTerm}`);
+            myLogger.raft('trace', 'tDN_RAFT_VOTE_TX', `Sending vote request to [${peer.id}] for Term ${this.currentTerm}`);
             
             const response = await axios.post(`http://${peer.host}/raft/request-vote`, {
                 term: this.currentTerm,
@@ -193,7 +195,7 @@ class RaftController {
             return voteGranted === true;
 
         } catch (error) {
-            myLogger.log('trace', 'tDN_RAFT_VOTE_FAIL', `Could not reach peer [${peer.id}]: ${error.message}`);
+            myLogger.raft('trace', 'tDN_RAFT_VOTE_FAIL', `Could not reach peer [${peer.id}]: ${error.message}`);
             return false;
         }
     }
@@ -205,7 +207,7 @@ class RaftController {
         this.state = STATE.LEADER;
         this.leaderId = this.myIdentity.id;
         
-        myLogger.log('trace', 'tDN_RAFT_LEADER', `Elected as LEADER for Term ${this.currentTerm}`);
+        myLogger.raft('trace', 'tDN_RAFT_LEADER', `Elected as LEADER for Term ${this.currentTerm}`);
 
         // Stop waiting for elections
         if (this.electionTimer) clearTimeout(this.electionTimer);
@@ -225,6 +227,8 @@ class RaftController {
         this.votedFor = null;
         this.leaderId = leaderId;
 
+        myLogger.raft('trace', 'tDN_RAFT_FOLLOWER', `Becoming follower for Term ${this.currentTerm}`);
+
         if (this.heartbeatTimer) clearTimeout(this.heartbeatTimer);
         
         this.resetElectionTimer();
@@ -242,7 +246,7 @@ class RaftController {
                 return;
             }
             
-            myLogger.log('debug', 'dDN_RAFT_HEARTBEAT', `Sending heartbeats as Leader for Term ${this.currentTerm}`);
+            // myLogger.raft('trace', 'dDN_RAFT_HEARTBEAT', `Sending heartbeats as Leader for Term ${this.currentTerm}`);
             // Loop through all peers and fire heartbeats simultaneously
             for (const peer of this.peers) {
                 this.sendHeartbeat(peer);
@@ -268,12 +272,12 @@ class RaftController {
 
             // If peer responded with a higher term, we are deposed
             if (term > this.currentTerm) {
-                myLogger.log('warn', 'wDN_RAFT_DEPOSED', `Deposed as Leader by [${peer.id}] for Term ${term}`);
+                myLogger.raft('trace', 'wDN_RAFT_DEPOSED', `Deposed as Leader by [${peer.id}] for Term ${term}`);
                 this.becomeFollower(term, null);
             }
 
         } catch (error) {
-            // Silent catch
+            // Silent catch to avoid flooding if a node goes offline
         }
     }
 }

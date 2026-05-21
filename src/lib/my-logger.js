@@ -1,9 +1,10 @@
 /**
- * Normalized logging interface. Wraps Winston to provide a consistent API across all services.
+ * Normalized logging interface. Wraps Winston to provide a consistent logs across all services.
  */
-let loggerInstance = null;
+let sysLoggerInstance = null;
+let raftLoggerInstance = null;
 
-// Define custom logging levels to strictly comply with the project's 'trace' requirement
+// Define custom logging levels
 const customLevels = {
     levels: {
         error: 0,
@@ -23,73 +24,88 @@ const customLevels = {
 
 const myLogger = {
     /**
-     * Initializes the logging engine.
-     * @param {string} fileName - Destination log file path.
-     * @param {string} initialDbgLevel - Log level (error, warn, info, debug, trace).
-     * @param {object} theLoggerToUse - The logging engine (Winston).
-     * @param {object} options - Custom configuration overrides.
+     * Initializes the logging engines.
+     * @param {string} sysFileName - Path for general system logs
+     * @param {string|null} raftFileName - Path for Raft consensus logs (null for Reverse Proxy)
+     * @param {string} initialDbgLevel - Default log level
+     * @param {object} theLoggerToUse - Winston instance
      */
-    init: (fileName, initialDbgLevel, theLoggerToUse, options = {}) => {
-        // Register custom colors with Winston
+    init: (sysFileName, raftFileName, initialDbgLevel, theLoggerToUse) => {
         theLoggerToUse.addColors(customLevels.colors);
 
-        loggerInstance = theLoggerToUse.createLogger({
-            levels: customLevels.levels,
-            level: initialDbgLevel || 'info',
+        // Shared console output for real-time debugging
+        const consoleTransport = new theLoggerToUse.transports.Console({
             format: theLoggerToUse.format.combine(
-                theLoggerToUse.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
-                theLoggerToUse.format.errors({ stack: true }),
-                theLoggerToUse.format.json()
-            ),
-            transports: [
-                // Console for development real-time feedback (Human-readable and colorized)
-                new theLoggerToUse.transports.Console({
-                    format: theLoggerToUse.format.combine(
-                        theLoggerToUse.format.colorize({ all: true }),
-                        theLoggerToUse.format.printf(({ timestamp, level, message, errorCode }) => {
-                            return `${timestamp} [${level}] [Code: ${errorCode || 'N/A'}]: ${message}`;
-                        })
-                    )
-                }),
-                // File for persistent storage with log rotation
-                new theLoggerToUse.transports.File({
-                    filename: fileName,
-                    maxsize: 5242880, // 5MB - Prevents disk filling
-                    maxFiles: 5,      // Keeps the last 5 log files (Log Rotation)
-                    tailable: true
+                theLoggerToUse.format.colorize({ all: true }),
+                theLoggerToUse.format.printf(({ timestamp, level, message, errorCode }) => {
+                    return `${timestamp} [${level}] [Code: ${errorCode || 'N/A'}]: ${message}`;
                 })
-            ],
-            ...options
+            )
         });
-    },
 
-    /**
-     * Changes the logging level at runtime.
-     * @param {string} newLogLevel - Target level.
-     */
-    change_log_level: (newLogLevel) => {
-        if (loggerInstance && customLevels.levels[newLogLevel] !== undefined) {
-            loggerInstance.level = newLogLevel;
+        const jsonFormatter = theLoggerToUse.format.combine(
+            theLoggerToUse.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
+            theLoggerToUse.format.json()
+        );
+
+        // System Logger Initialization
+        if (sysFileName) {
+            sysLoggerInstance = theLoggerToUse.createLogger({
+                levels: customLevels.levels,
+                level: initialDbgLevel || 'info',
+                format: jsonFormatter,
+                transports: [
+                    consoleTransport,
+                    new theLoggerToUse.transports.File({ filename: sysFileName, maxsize: 5242880, maxFiles: 5 })
+                ]
+            });
+        }
+
+        // Raft Logger Initialization (trace mode)
+        if (raftFileName) {
+            raftLoggerInstance = theLoggerToUse.createLogger({
+                levels: customLevels.levels,
+                level: 'trace', 
+                format: jsonFormatter,
+                transports: [
+                    consoleTransport,
+                    new theLoggerToUse.transports.File({ filename: raftFileName, maxsize: 5242880, maxFiles: 5 })
+                ]
+            });
         }
     },
 
     /**
-     * Logs a message with a specific level and system error code.
-     * @param {string} logLevel - error, warn, info, debug, trace.
-     * @param {string|number} errorCode - Unique identifier for the event/error (e.g., iDN_START).
-     * @param {string} message - Descriptive message.
+     * Changes the system logging level at runtime.
+     * @param {string} newLogLevel - Target level
+     */
+    change_log_level: (newLogLevel) => {
+        if (sysLoggerInstance && customLevels.levels[newLogLevel] !== undefined) {
+            sysLoggerInstance.level = newLogLevel;
+        }
+    },
+
+    /**
+     * Logs standard system events (CRUD, Express errors, Initialization).
+     * @param {string} logLevel - error, warn, info, debug, trace
+     * @param {string|number} errorCode - Unique identifier
+     * @param {string} message - Descriptive message
      */
     log: (logLevel, errorCode, message) => {
-        if (loggerInstance) {
-            loggerInstance.log({
-                level: logLevel,
-                errorCode: errorCode,
-                message: message
-            });
-        } else {
-            // Fallback to console if init hasn't been called yet
-            const ts = new Date().toISOString();
-            console.log(`[${ts}] [${logLevel.toUpperCase()}] [Code: ${errorCode}] ${message}`);
+        if (sysLoggerInstance) {
+            sysLoggerInstance.log({ level: logLevel, errorCode: errorCode, message: message });
+        }
+    },
+
+    /**
+     * Logs Raft consensus algorithm events exclusively.
+     * @param {string} logLevel - error, warn, info, debug, trace
+     * @param {string|number} errorCode - Unique identifier
+     * @param {string} message - Descriptive message
+     */
+    raft: (logLevel, errorCode, message) => {
+        if (raftLoggerInstance) {
+            raftLoggerInstance.log({ level: logLevel, errorCode: errorCode, message: message });
         }
     }
 };

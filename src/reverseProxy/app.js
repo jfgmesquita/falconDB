@@ -16,10 +16,10 @@ const utils = require('../lib/utils');
 
 // Configuration
 const PORT = process.env.PORT || 4000;
-const logPath = '/app/log/reverse-proxy.log';
+const sysLogPath = '/app/log/reverse-proxy.log';
 
-// Logging Setup
-myLogger.init(logPath, 'debug', winston);
+// Logging Setup (No Raft logs for the Reverse Proxy)
+myLogger.init(sysLogPath, null, 'debug', winston);
 myLogger.log('info', 'iRP_INIT', `Reverse Proxy starting on port ${PORT}`);
 
 const app = express();

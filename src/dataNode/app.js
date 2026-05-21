@@ -49,9 +49,10 @@ if (systemConfig && systemConfig.dataNodes) {
 
 // Phase 2: Identity-based Configuration
 const dbPath = '/app/DBdata';
-const logPath = '/app/log/raft.log';
+const sysLogPath = '/app/log/system.log';
+const raftLogPath = '/app/log/raft.log';
 
-myLogger.init(logPath, 'debug', winston); // Logging Setup
+myLogger.init(sysLogPath, raftLogPath, 'debug', winston); // Dual Logging Setup
 
 if (myIdentity) {
     myLogger.log('info', 'iDN_SYS_IDENTITY', `I am node [${hostname}] in shard [${myShard}]. I have ${myPeers.length} peers.`);
