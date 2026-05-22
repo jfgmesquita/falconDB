@@ -1,5 +1,5 @@
 {
-    "name": "falcon-reverse-proxy",
+    "name": "falcondb-reverse-proxy",
     "version": "1.0.0",
     "description": "Reverse Proxy for FalconDB Distributed System",
     "main": "app.js",

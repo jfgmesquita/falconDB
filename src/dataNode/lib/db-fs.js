@@ -1,6 +1,7 @@
 const path = require('path');
 const fs = require('fs').promises
-const crypto = require('crypto');
+
+const utils = require('../../lib/utils');
 
 let db_directory = null;
 
@@ -8,12 +9,8 @@ let db_directory = null;
  * Transforms a generic key into the absolute path of the MD5.json file
  */
 function make_filepath(key) {
-    // Convert the key to a string (in case it is a number) to prevent crypto errors
-    const stringKey = String(key);
-    // Generate the MD5 hash
-    const md5Hash = crypto.createHash('md5').update(stringKey).digest('hex');
-    // Return the full absolute path
-    return path.join(db_directory, md5Hash + '.json');
+    const md5Hash = utils.generateKeyHash(key);
+    return path.join(db_directory, md5Hash + '.json'); // Return the full absolute path
 }
 
 /**

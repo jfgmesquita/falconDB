@@ -1,7 +1,4 @@
-// External Modules
-const crypto = require('crypto');
-
-// Internal Modules
+const utils = require('../../lib/utils');
 const myLogger = require('../../lib/my-logger');
 
 /**
@@ -13,8 +10,8 @@ function getTargetNodeIndex(key, totalNodes) {
         throw new Error("Invalid parameters for sharding algorithm.");
     }
 
-    // Generate MD5 hash of the string key
-    const md5Hash = crypto.createHash('md5').update(key).digest('hex');
+    // Generate MD5 hash of the key
+    const md5Hash = utils.generateKeyHash(key);
     
     // Extract the first 16 hexadecimal characters (8 bytes)
     const first8BytesHex = '0x' + md5Hash.substring(0, 16);

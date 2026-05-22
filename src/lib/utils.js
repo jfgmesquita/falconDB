@@ -1,6 +1,28 @@
 const crypto = require('crypto');
 
 /**
+ * Handles strings, numbers, and flat JSON objects as keys.
+ * @param {string|number|object} key - The key to be hashed
+ * @returns {string} The resulting MD5 hash
+ */
+function generateKeyHash(key) {
+    let stringKey;
+    
+    if (typeof key === 'object' && key !== null) {
+        // Sorts the keys to ensure {a:1, b:2} produces the same hash as {b:2, a:1}
+        const sortedKey = Object.keys(key).sort().reduce((obj, currentKey) => {
+            obj[currentKey] = key[currentKey];
+            return obj;
+        }, {});
+        stringKey = JSON.stringify(sortedKey);
+    } else {
+        stringKey = String(key);
+    }
+
+    return crypto.createHash('md5').update(stringKey).digest('hex');
+}
+
+/**
  * Builds a successful HTTP response.
  * @param {number} dnId - The Data Node (Shard) ID
  * @param {string|number} key - The document key
@@ -8,8 +30,7 @@ const crypto = require('crypto');
  * @returns {object} The formatted object
  */
 function wrapSuccess(dnId, key, value) {
-    const stringKey = String(key);
-    const md5Hash = crypto.createHash('md5').update(stringKey).digest('hex');
+    const md5Hash = generateKeyHash(key);
 
     return {
         data: {
@@ -55,6 +76,7 @@ function wrapError(code, message, errno = 0) {
 }
 
 module.exports = {
+    generateKeyHash,
     wrapSuccess,
     wrapGenericSuccess,
     wrapError
