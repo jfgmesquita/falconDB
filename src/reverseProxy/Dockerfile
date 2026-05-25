@@ -12,4 +12,6 @@ COPY src/reverseProxy/ ./src/reverseProxy/
 
 COPY src/lib/ ./src/lib/
 
-CMD ["node", "src/reverseProxy/app.js"]
+RUN npm install -g forever
+
+CMD ["forever", "src/reverseProxy/app.js"]
