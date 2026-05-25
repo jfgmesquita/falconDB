@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 
-# Handles start, stop, restart, stat and clean commands.
+# Handles start, stop, restart, build, stat and clean commands.
 
 function usage() {
-    echo "Usage: ./falconDBd {start|stop|restart|stat|clean}"
+    echo "Usage: ./falconDBd {start|stop|restart|build|stat|clean}"
     echo "  start   - Starts the FalconDB cluster"
     echo "  stop    - Stops the FalconDB cluster"
     echo "  restart - Restarts the FalconDB cluster"
+    echo "  build   - (Re)Builds FalconDB images"
     echo "  stat    - Fetches the aggregated statistics from the Reverse Proxy"
     echo "  clean   - Stops the cluster and deletes all physical data in srv/"
     exit 1
@@ -32,7 +33,7 @@ case "$1" in
         ;;
     build)
         echo "[INFO] Building FalconDB images..."
-        podman-compose build
+        podman-compose build --no-cache
         ;;
     stat)
         echo "[INFO] Fetching FalconDB statistics..."
