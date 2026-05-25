@@ -13,7 +13,7 @@ router.post('/request-vote', function (req, res) {
         return res.status(400).json({ error: "Missing 'term' in request body." });
     }
 
-    if (!candidateId) {
+    if (candidateId === undefined) {
         return res.status(400).json({ error: "Missing 'candidateId' in request body." });
     }
 
@@ -42,7 +42,7 @@ router.post('/heartbeat', function (req, res) {
         return res.status(400).json({ error: "Missing 'term' in request body." });
     }
 
-    if (!leaderId) {
+    if (leaderId === undefined) {
         return res.status(400).json({ error: "Missing 'leaderId' in request body." });
     }
 
@@ -53,7 +53,7 @@ router.post('/heartbeat', function (req, res) {
 
     if (!success) {
         myLogger.raft('trace', 'wDN_RAFT_HB_REJECT', `Rejected heartbeat from obsolete leader [${leaderId}]. My term is higher.`);
-        return res.status(400).json({
+        return res.status(200).json({
             term: raftController.currentTerm,
             success: false
         });
