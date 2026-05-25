@@ -214,6 +214,34 @@ class RaftController {
 
         // Start leading
         this.startHeartbeats();
+
+        // Notify the Reverse Proxy of the new leadership
+        this.notifyReverseProxy();
+    }
+
+    /**
+     * Notifies the Reverse Proxy that a node is the new master for its shard.
+     */
+    async notifyReverseProxy() {
+        try {
+            const rpUrl = 'http://rp:4000/set_master';
+            
+            // Extract shard ID (e.g., 'dn0' from 'dn0-s3')
+            const shardId = this.myIdentity.host.split('-')[0];
+            
+            await axios.get(rpUrl, {
+                params: {
+                    shard: shardId,        
+                    node: this.myIdentity.id,
+                    host: this.myIdentity.host // RP appends 'http://'
+                },
+                timeout: 2000
+            });
+            
+            myLogger.raft('trace', 'tDN_RAFT_RP_NOTIFIED', `Successfully notified Reverse Proxy of leadership for ${shardId}.`);
+        } catch (error) {
+            myLogger.raft('trace', 'tDN_RAFT_RP_NOTIFY_FAIL', `Failed to notify Reverse Proxy: ${error.message}`);
+        }
     }
 
     /**
@@ -246,7 +274,7 @@ class RaftController {
                 return;
             }
             
-            // myLogger.raft('trace', 'dDN_RAFT_HEARTBEAT', `Sending heartbeats as Leader for Term ${this.currentTerm}`);
+            // myLogger.raft('trace', 'tDN_RAFT_HEARTBEAT', `Sending heartbeats as Leader for Term ${this.currentTerm}`);
             // Loop through all peers and fire heartbeats simultaneously
             for (const peer of this.peers) {
                 this.sendHeartbeat(peer);
@@ -272,7 +300,7 @@ class RaftController {
 
             // If peer responded with a higher term, we are deposed
             if (term > this.currentTerm) {
-                myLogger.raft('trace', 'wDN_RAFT_DEPOSED', `Deposed as Leader by [${peer.id}] for Term ${term}`);
+                myLogger.raft('trace', 'tDN_RAFT_DEPOSED', `Deposed as Leader by [${peer.id}] for Term ${term}`);
                 this.becomeFollower(term, null);
             }
 
