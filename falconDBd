@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+
+# Handles start, stop, restart, stat and clean commands.
+
+function usage() {
+    echo "Usage: ./falconDBd {start|stop|restart|stat|clean}"
+    echo "  start   - Starts the FalconDB cluster"
+    echo "  stop    - Stops the FalconDB cluster"
+    echo "  restart - Restarts the FalconDB cluster"
+    echo "  stat    - Fetches the aggregated statistics from the Reverse Proxy"
+    echo "  clean   - Stops the cluster and deletes all physical data in srv/"
+    exit 1
+}
+
+if [ -z "$1" ]; then
+    usage
+fi
+
+case "$1" in
+    start)
+        echo "[INFO] Starting FalconDB cluster..."
+        podman-compose up -d
+        ;;
+    stop)
+        echo "[INFO] Stopping FalconDB cluster..."
+        podman-compose down -t 0
+        ;;
+    restart)
+        echo "[INFO] Restarting FalconDB cluster..."
+        podman-compose down -t 0
+        podman-compose up -d
+        ;;
+    stat)
+        echo "[INFO] Fetching FalconDB statistics..."
+        # Calls the Reverse Proxy /stat route
+        curl -s -X GET http://localhost:4000/stat | python3 -m json.tool
+        echo ""
+        ;;
+    clean)
+        echo "[INFO] Stopping cluster and purging all data and logs..."
+        podman-compose down -t 0
+        # Find and delete files inside srv/
+        find srv -type f -delete
+        echo "[SUCCESS] Environment is clean."
+        ;;
+    *)
+        echo "[ERROR] Unknown command: $1"
+        usage
+        ;;
+esac
+
+exit 0
