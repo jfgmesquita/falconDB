@@ -30,11 +30,14 @@ case "$1" in
         podman-compose down -t 0
         podman-compose up -d
         ;;
+    build)
+        echo "[INFO] Building FalconDB images..."
+        podman-compose build
+        ;;
     stat)
         echo "[INFO] Fetching FalconDB statistics..."
         # Calls the Reverse Proxy /stat route
         curl -s -X GET http://localhost:4000/stat | python3 -m json.tool
-        echo ""
         ;;
     clean)
         echo "[INFO] Stopping cluster and purging all data and logs..."
