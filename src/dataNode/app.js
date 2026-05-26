@@ -19,6 +19,7 @@ const updateRoute = require('./routes/update');
 const deleteRoute = require('./routes/delete');
 const statRoute = require('./routes/stat');
 const raftRouter = require('./routes/raft');
+const twopcRoute = require('./routes/twopc');
 
 // Phase 1: Network Awareness (Node Identity)
 
@@ -49,6 +50,7 @@ if (systemConfig && systemConfig.dataNodes) {
 
 // Phase 2: Identity-based Configuration
 const dbPath = '/app/DBdata';
+const tmpPath = '/app/tmp';
 const sysLogPath = '/app/log/system.log';
 const raftLogPath = '/app/log/raft.log';
 
@@ -63,7 +65,7 @@ if (myIdentity) {
 // Phase 3: Server Startup
 
 // FalconDB Engine Startup
-falcon.db_init(dbPath, (err) => {
+falcon.db_init(dbPath, tmpPath, (err) => {
     if (err) {
         myLogger.log('error', 'eDN_DB_FATAL', `Failed to initiate FalconDB: ${err.message}`);
         process.exit(1);
@@ -107,6 +109,7 @@ app.use('/db/u', updateRoute);
 app.use('/db/d', deleteRoute);
 app.use('/stat', statRoute);
 app.use('/raft', raftRouter);
+app.use('/2pc', twopcRoute);
 
 // Catch 404 and forward to error handler
 app.use(function (req, res) {
