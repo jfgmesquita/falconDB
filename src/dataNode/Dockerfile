@@ -12,6 +12,4 @@ COPY src/dataNode/ ./src/dataNode/
 
 COPY src/lib/ ./src/lib/
 
-RUN npm install -g forever
-
-CMD ["forever", "src/dataNode/bin/www"]
+CMD ["node", "src/dataNode/bin/www"]
