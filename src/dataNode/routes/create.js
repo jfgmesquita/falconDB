@@ -14,15 +14,18 @@ const dbPrepareCreateAsync = promisify(falcon.db_prepare_create);
 const dbCommitWriteAsync = promisify(falcon.db_commit_write);
 const dbAbortAsync = promisify(falcon.db_abort_transaction);
 
-// POST /db/c
+// POST /db/c?key=name
 router.post('/', async function (req, res) {
-    const key = req.body.key;
-    const value = req.body.value;
+    // Extract key from URL query and value from the raw body
+    const rawKey = req.query.key;
+    const value = req.body;
 
-    if (key === undefined || value === undefined) {
-        return res.status(400).json(utils.wrapError('eDN_MISSING_BODY', 'Missing key or value in request.'));
+    if (rawKey === undefined || !value || Object.keys(value).length === 0) {
+        return res.status(400).json(utils.wrapError('eDN_MISSING_BODY', 'Missing key in URL query or value in body.'));
     }
 
+    // Normalise key to guarantee deterministic file paths and hashes
+    const key = utils.normaliseKeyForHashing(rawKey);
     const peers = raftController.peers;
 
     try {
@@ -43,7 +46,6 @@ router.post('/', async function (req, res) {
                 axios.post(`http://${peer.host}/2pc/prepare-create`, { key, value }, { timeout: 2000 })
             );
             // Wait for ALL peers to respond with 200 OK
-            // If any fails/times out, it throws an error to the catch block
             await Promise.all(preparePromises); 
         }
 

@@ -23,6 +23,30 @@ function generateKeyHash(key) {
 }
 
 /**
+ * Normalizes a key (stringified JSON or raw string) into a deterministic string representation.
+ * Resolves the issue where {"a":1, "b":2} and {"b":2, "a":1} generate different strings.
+ */
+function normaliseKeyForHashing(rawKey) {
+    let parsedKey;
+    try {
+        // Attempt to parse if the key is a stringified JSON object
+        parsedKey = JSON.parse(rawKey);
+    } catch (e) {
+        // Fallback: it's a plain string or number
+        parsedKey = rawKey;
+    }
+
+    if (typeof parsedKey === 'object' && parsedKey !== null) {
+        const sortedKey = Object.keys(parsedKey).sort().reduce((obj, currentKey) => {
+            obj[currentKey] = parsedKey[currentKey];
+            return obj;
+        }, {});
+        return JSON.stringify(sortedKey);
+    }
+    return String(parsedKey);
+}
+
+/**
  * Builds a successful HTTP response.
  * @param {number} dnId - The Data Node (Shard) ID
  * @param {string|number} key - The document key
@@ -76,6 +100,7 @@ function wrapError(code, message, errno = 0) {
 }
 
 module.exports = {
+    normaliseKeyForHashing,
     generateKeyHash,
     wrapSuccess,
     wrapGenericSuccess,

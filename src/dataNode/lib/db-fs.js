@@ -56,26 +56,7 @@ async function db_init(directory_name, tmp_dir_name, cb) {
     }
 }
 
-// CRUD OPERATIONS
-
-async function db_create(key, value, cb) {
-    try {
-        const filepath = make_filepath(key);
-        
-        const wrapper = {
-            key: key,
-            value: value
-        };
-
-        const json_string = JSON.stringify(wrapper);
-        // The 'wx' flag ensures it fails if the file (hash) already exists
-        await fs.writeFile(filepath, json_string, { encoding: 'utf8', flag: 'wx' });
-        cb(null);
-
-    } catch (err) {
-        cb(build_error(err, 'Error'));
-    }
-}
+// READ OPERATIONS (No 2PC needed)
 
 async function db_read(key, cb) {
     try {
@@ -86,55 +67,6 @@ async function db_read(key, cb) {
 
     } catch (err) {
         cb(build_error(err, 'Error'), null);
-    }
-}
-
-// Update logic and property deletion (--delete--)
-async function db_update(key, newValue, cb) {
-    try {
-        const filepath = make_filepath(key);
-        
-        // Read the current file
-        const json_string = await fs.readFile(filepath, 'utf8');
-        const existingWrapper = JSON.parse(json_string);
-        
-        // Extract the current value stored on disk
-        let existingValue = existingWrapper.value;
-
-        if (isPlainObject(existingValue) && isPlainObject(newValue)) {
-            // If both are objects, merge by iterating over the newValue properties
-            for (const prop in newValue) {
-                const val = newValue[prop];
-                
-                if (val === '--delete--' || val === '\\-\\-delete\\-\\-') {
-                    delete existingValue[prop];
-                } else {
-                    existingValue[prop] = val;
-                }
-            }
-        } else {
-            // If either is not an object (e.g., was string, now number), overwrite completely
-            existingWrapper.value = newValue;
-        }
-
-        // Save the updated wrapper back to the disk
-        const updated_json_string = JSON.stringify(existingWrapper);
-        await fs.writeFile(filepath, updated_json_string, 'utf8');
-        cb(null);
-
-    } catch (err) {
-        cb(build_error(err, 'Error'));
-    }
-}
-
-async function db_delete(key, cb) {
-    try {
-        const filepath = make_filepath(key);
-        await fs.unlink(filepath);
-        cb(null);
-
-    } catch (err) {
-        cb(build_error(err, 'Error'));
     }
 }
 
@@ -181,8 +113,10 @@ async function db_prepare_update(key, newValue, cb) {
         if (isPlainObject(existingValue) && isPlainObject(newValue)) {
             for (const prop in newValue) {
                 const val = newValue[prop];
-                if (val === '--delete--' || val === '\\-\\delete\\-\\-') {
+                if (val === '--delete--') {
                     delete existingValue[prop];
+                } else if (val === '\\-\\-delete\\-\\-') {
+                    existingValue[prop] = '--delete--';
                 } else {
                     existingValue[prop] = val;
                 }
@@ -255,10 +189,7 @@ async function db_abort_transaction(key, cb) {
 
 module.exports = {
     db_init,
-    db_create,
     db_read,
-    db_update,
-    db_delete,
     db_exists,
     db_prepare_create, 
     db_prepare_update, 

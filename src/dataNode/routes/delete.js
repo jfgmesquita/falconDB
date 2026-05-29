@@ -16,12 +16,13 @@ const dbAbortAsync = promisify(falcon.db_abort_transaction);
 
 // DELETE /db/d?key=name
 router.delete('/', async function (req, res) {
-    const key = req.query.key;
+    const rawKey = req.query.key;
 
-    if (key === undefined) {
+    if (rawKey === undefined) {
         return res.status(400).json(utils.wrapError('eDN_MISSING_QUERY', 'Missing key parameter.'));
     }
 
+    const key = utils.normaliseKeyForHashing(rawKey);
     const peers = raftController.peers;
 
     try {

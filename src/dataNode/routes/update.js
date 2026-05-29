@@ -14,15 +14,18 @@ const dbPrepareUpdateAsync = promisify(falcon.db_prepare_update);
 const dbCommitWriteAsync = promisify(falcon.db_commit_write);
 const dbAbortAsync = promisify(falcon.db_abort_transaction);
 
-// PUT /db/u
+// PUT /db/u?key=name
 router.put('/', async function (req, res) {
-    const key = req.body.key;
-    const newValue = req.body.value; 
+    // Extract key from URL query and new value from the raw body
+    const rawKey = req.query.key;
+    const newValue = req.body; 
 
-    if (key === undefined || newValue === undefined) {
-        return res.status(400).json(utils.wrapError('eDN_MISSING_BODY', 'Missing key or value.'));
+    if (rawKey === undefined || !newValue || Object.keys(newValue).length === 0) {
+        return res.status(400).json(utils.wrapError('eDN_MISSING_BODY', 'Missing key in URL query or value in body.'));
     }
 
+    // Normalise key to guarantee deterministic file paths and hashes
+    const key = utils.normaliseKeyForHashing(rawKey);
     const peers = raftController.peers;
 
     try {
@@ -66,8 +69,10 @@ router.put('/', async function (req, res) {
         // ABORT PHASE (Triggered if local FS fails OR if ANY peer fails the Prepare phase)
         myLogger.log('error', 'eDN_2PC_TRANSACTION_ABORTED', `Transaction failed for ${key}, initiating ABORT: ${error.message}`);
         
+        // Abort locally
         await dbAbortAsync(key).catch(() => {});
 
+        // Abort on peers
         if (peers && peers.length > 0) {
             peers.forEach(peer => {
                 axios.post(`http://${peer.host}/2pc/abort`, { key }, { timeout: 1000 })

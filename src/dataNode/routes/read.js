@@ -6,11 +6,13 @@ const utils = require('../../lib/utils');const myLogger = require('../../lib/my-
 
 // GET /db/r?key=name
 router.get('/', function (req, res) {
-    const key = req.query.key;
+    const rawKey = req.query.key;
 
-    if (key === undefined) {
+    if (rawKey === undefined) {
         return res.status(400).json(utils.wrapError('eDN_MISSING_QUERY', 'Missing key parameter.'));
     }
+
+    const key = utils.normaliseKeyForHashing(rawKey);
 
     falcon.db_read(key, function (err, dataTuple) {
         if (err) {

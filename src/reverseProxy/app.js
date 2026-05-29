@@ -84,28 +84,32 @@ app.get('/set_master', (req, res) => {
 
 /**
  * DB Proxy Middleware
- * Intercepts /db/* requests, extracts the key, calculates the shard and forwards it.
+ * Intercepts /db/* requests, extracts the key from the query string, 
+ * normalises it, calculates the shard, and forwards it.
  */
 app.use('/db', (req, res, next) => {
-    // Determine where the key is located based on the HTTP method
-    const key = (req.method === 'GET' || req.method === 'DELETE') ? req.query.key : req.body.key;
+    // Get the key from the query string
+    const rawKey = req.query.key;
 
-    if (key === undefined) {
-        myLogger.log('warn', 'wRP_ROUTE_MISSING', `Missing 'key' parameter for routing: ${req.method} ${req.path}`);
-        return res.status(400).json(utils.wrapError('eRP_MISSING_KEY', 'Missing key parameter for data routing.'));
+    if (rawKey === undefined) {
+        myLogger.log('warn', 'wRP_ROUTE_MISSING', `Missing 'key' parameter in query for routing: ${req.method} ${req.path}`);
+        return res.status(400).json(utils.wrapError('eRP_MISSING_KEY', 'Missing key parameter in URL query string for data routing.'));
     }
 
     try {
-        const targetIndex = sharding.getTargetNodeIndex(key, totalShards);
+        // Normalise the key deterministically
+        const normalisedKey = utils.normaliseKeyForHashing(rawKey);
+
+        // Calculate target node based on the mathematically stable key
+        const targetIndex = sharding.getTargetNodeIndex(normalisedKey, totalShards);
         const targetShardId = `dn${targetIndex}`;
         const shardData = routingTable[targetShardId];
 
-        myLogger.log('debug', 'dRP_SHARD_ROUTE', `Routing key '${key}' to master at ${shardData.masterHost}`);
+        myLogger.log('debug', 'dRP_SHARD_ROUTE', `Routing key '${normalisedKey}' to master at ${shardData.masterHost}`);        
         
         shardData.usage++;
 
-        // Dynamically invoke the proxy to the current master host
-        // Append /db to the forward path so the DN receives /db/c, /db/r, etc.
+        // Forward the request (express-http-proxy automatically forwards the query string)
         const dynamicProxy = proxy(shardData.masterHost, {
             proxyReqPathResolver: function(req) {
                 return '/db' + req.url; 
