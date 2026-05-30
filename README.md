@@ -2,22 +2,24 @@
 
 FalconDB is a highly available, distributed, and fault-tolerant Key-Value store built from the ground up using Node.js. It implements a fully functional sharding architecture, Two-Phase Commit (2PC) for transactional integrity, and the Raft consensus algorithm for automated leader election and failover recovery.
 
-The infrastructure is containerized using Podman, orchestrating a network of 13 interconnected nodes to ensure zero-downtime data availability and strict consistency.
+The infrastructure is containerized using Podman, orchestrating a network of 13 interconnected nodes to ensure data availability and consistency.
 
 ## Architecture Overview
 
-The system operates across three logical layers:
+The system operates across three main logical layers:
 
-1. **Reverse Proxy (Routing & Sharding):** A single point of entry that intercepts incoming client requests. It deterministically normalizes JSON keys, calculates an MD5 hash, and applies a modulo operation to dynamically route the request to the correct data shard.
+1. **Reverse Proxy (Routing & Sharding):** A single point of entry that intercepts incoming client requests. It normalizes JSON keys, calculates an MD5 hash, and applies a modulo operation to dynamically route the request to the correct data shard.
 2. **Data Shards:** The database is divided into 3 distinct shards (`dn0`, `dn1`, `dn2`). Each shard is responsible for approximately 33% of the total key space.
 3. **Data Nodes (Replication):** Each shard consists of 4 identical replicas (1 Leader, 3 Followers). They interact directly with the underlying Linux File System to store data.
 
-## Core Technologies & Protocols
+## Core Features & Protocols
 
 * **Raft Consensus Algorithm:** Ensures high availability. Followers maintain randomized election timeouts. If a Leader process fails, followers transition to candidates, request votes via Quorum, and elect a new Leader. The new Leader seamlessly updates the Reverse Proxy's routing table.
+
 * **Two-Phase Commit (2PC):** Guarantees ACID properties for all write operations. 
-  * **Prepare Phase:** Data is tentatively written to a secure `/tmp` directory.
+  * **Prepare Phase:** Data is temporarily written to a secure `/tmp` directory.
   * **Commit Phase:** Only upon 100% follower acknowledgment, the file is atomically moved to the official `DBdata/` directory. Any node failure triggers a network-wide transaction abort.
+
 * **Deterministic Hashing:** Implements native JavaScript object key sorting prior to MD5 hashing to resolve V8 memory non-ordering constraints, ensuring `{"a":1, "b":2}` and `{"b":2, "a":1}` map to the exact same storage block.
 
 ## Getting Started
