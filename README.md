@@ -80,4 +80,4 @@ curl -s -X GET "http://localhost:4000/stat"
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+MIT - see [LICENSE](LICENSE) for details.
