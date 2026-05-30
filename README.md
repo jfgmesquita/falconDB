@@ -74,8 +74,8 @@ curl -X DELETE "http://localhost:4000/db/d?key=user_profile"
 ```
 
 **Check System Statistics (GET)**
-Fetches health and routing metrics from the Reverse Proxy and all active Leaders.
 
+Fetches health and routing metrics from the Reverse Proxy and all active Leaders.
 ```bash
 curl -s -X GET "http://localhost:4000/stat"
 ```
