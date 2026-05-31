@@ -25,7 +25,7 @@ myLogger.log('info', 'iRP_INIT', `Reverse Proxy starting on port ${PORT}`);
 const app = express();
 const startTime = new Date();
 
-app.use(express.json()); // To parse JSON bodies before they hit the custom logic
+// app.use(express.json()); // To parse JSON bodies before they hit the custom logic
 app.use(morganLogger('dev')); // Middleware for logging requests
 app.use(express.static(path.join(__dirname, 'public')));
 
